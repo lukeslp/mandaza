@@ -1,3 +1,8 @@
 Tilt for depth now works in landscape.
 Hold your iPhone or iPad sideways and the art
 follows your tilt the right way, left to right.
+
+On iPhone Duo the shelf reaches the edges of
+the screen, the Zen clock sits in the middle,
+and Save offers sizes for both Duo screens and
+for current iPhones and iPads.
