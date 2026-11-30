@@ -43,13 +43,8 @@ enum ExportService {
         UINotificationFeedbackGenerator().notificationOccurred(.success)
     }
 
-    /// A handful of common iPhone wallpaper resolutions.
-    /// Falls back to "current screen × 3" if you want something custom.
-    static let presets: [(label: String, size: CGSize)] = [
-        ("iPhone (Pro)",         CGSize(width: 1290, height: 2796)),
-        ("iPhone (Standard)",    CGSize(width: 1170, height: 2532)),
-        ("iPad",                 CGSize(width: 2048, height: 2732)),
-        ("Square 4K",            CGSize(width: 3840, height: 3840))
-    ]
+    /// Save > Export Size choices; the table and its reasons live in
+    /// MandazaCore so the unit tests can check it.
+    static var presets: [MandazaExportSize] { MandazaExportSizes.presets }
 }
 #endif

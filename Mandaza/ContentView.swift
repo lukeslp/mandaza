@@ -28,6 +28,8 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var exportInProgress = false
     @State private var exportAlert: ExportAlert? = nil
+    /// Size of the last render, so "Try Smaller" keeps its shape.
+    @State private var lastExportSize: CGSize = .zero
     @State private var toastMessage: String? = nil
     @State private var toastClearTask: Task<Void, Never>? = nil
     @State private var autoRegenTask: Task<Void, Never>? = nil
@@ -109,18 +111,30 @@ struct ContentView: View {
 
             // Layer 2 — clock overlay (mid-depth UIKit parallax).
             if settings.zenMode, settings.zenShowClock {
-                ParallaxHost(provider: tilt, multiplier: CGFloat(0.35 + 0.45 * settings.zenTiltAmount)) {
-                    ZenClockOverlay(showSeconds: settings.zenShowSeconds,
-                                    showDate: settings.zenShowDate,
-                                    accent: BL.accent(for: settings.paletteId),
-                                    clockOpacity: settings.zenClockOpacity,
-                                    containerOpacity: settings.zenClockContainerOpacity,
-                                    fontStyle: settings.zenClockFontStyle,
-                                    fontWeight: settings.zenClockFontWeight,
-                                    position: MandazaScreenshot.clockPosition(settings.zenClockPosition),
-                                    form: MandazaScreenshot.clockForm(settings.zenClockForm),
-                                    sizeScale: settings.zenClockSizeScale)
+                // The mandala is centered on the whole screen, so the clock
+                // is too: the same inset on both sides, the larger of the
+                // two. On the folded iPhone Duo only the trailing side has
+                // one (the camera column), and centering in the safe area
+                // alone put the clock about 40 pt left of the art's center.
+                GeometryReader { geo in
+                    let insets = geo.safeAreaInsets
+                    let side = max(insets.leading, insets.trailing)
+                    ParallaxHost(provider: tilt, multiplier: CGFloat(0.35 + 0.45 * settings.zenTiltAmount)) {
+                        ZenClockOverlay(showSeconds: settings.zenShowSeconds,
+                                        showDate: settings.zenShowDate,
+                                        accent: BL.accent(for: settings.paletteId),
+                                        clockOpacity: settings.zenClockOpacity,
+                                        containerOpacity: settings.zenClockContainerOpacity,
+                                        fontStyle: settings.zenClockFontStyle,
+                                        fontWeight: settings.zenClockFontWeight,
+                                        position: MandazaScreenshot.clockPosition(settings.zenClockPosition),
+                                        form: MandazaScreenshot.clockForm(settings.zenClockForm),
+                                        sizeScale: settings.zenClockSizeScale)
+                    }
+                    .padding(EdgeInsets(top: insets.top, leading: side,
+                                        bottom: insets.bottom, trailing: side))
                 }
+                .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .transition(.opacity)
             }
@@ -373,7 +387,7 @@ struct ContentView: View {
 
                 Section("Export Size") {
                     ForEach(ExportService.presets, id: \.label) { preset in
-                        Button("\(preset.label)  •  \(Int(preset.size.width))×\(Int(preset.size.height))") {
+                        Button("\(preset.label)  •  \(preset.width)×\(preset.height)") {
                             noteInteraction()
                             exportAt(size: preset.size)
                         }
@@ -392,8 +406,13 @@ struct ContentView: View {
         .padding(.horizontal, 12)
         .padding(.top, 8)
         .padding(.bottom, 10)
+        .frame(maxWidth: Self.shelfContentMaxWidth)
         .frame(maxWidth: .infinity)
         .background {
+            // The shelf runs to the screen's edges, under the home indicator
+            // and the folded iPhone Duo's camera column, so the mandala never
+            // shows through a strip beside or below it. The buttons stay
+            // inside the safe area.
             Rectangle()
                 .fill(BL.void.opacity(0.92))
                 .overlay(alignment: .top) {
@@ -401,8 +420,14 @@ struct ContentView: View {
                         .fill(BL.rule)
                         .frame(height: 1)
                 }
+                .ignoresSafeArea(edges: [.horizontal, .bottom])
         }
     }
+
+    /// Five dock buttons fill an iPhone's width; on an iPad, an open iPhone
+    /// Duo or a phone on its side they would spread a screen apart, so the
+    /// shelf's contents stop at this width and center.
+    private static let shelfContentMaxWidth: CGFloat = 520
 
     // MARK: - Recents strip
 
@@ -447,6 +472,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+        .frame(maxWidth: Self.shelfContentMaxWidth)
         .frame(maxWidth: .infinity)
         .background {
             Rectangle()
@@ -456,6 +482,7 @@ struct ContentView: View {
                         .fill(accent.opacity(0.22))
                         .frame(height: 1)
                 }
+                .ignoresSafeArea(edges: .horizontal)
         }
     }
 
@@ -778,12 +805,13 @@ struct ContentView: View {
     }
 
     private func exportFallback() {
-        exportAt(size: CGSize(width: 1170, height: 2532))
+        exportAt(size: MandazaExportSizes.smaller(than: lastExportSize))
     }
 
     private func exportAt(size: CGSize) {
         guard !exportInProgress else { return }
         exportInProgress = true
+        lastExportSize = size
         let s = seed
         let pid = settings.paletteId
         let cfg = effectiveConfig
