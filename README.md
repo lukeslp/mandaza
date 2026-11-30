@@ -74,7 +74,9 @@ build checks the Mandaza release catalog once per day for updates.
   for palettes, long-press settings, auto-mirror from iPhone, Send to Watch.
 - **`mandaza://`** URL scheme. Tap a widget to open the app at that exact
   seed.
-- **Export** to Photos at iPhone Pro / Standard / iPad / Square 4K presets.
+- **Export** to Photos at the current screen's size, or at iPhone Pro Max /
+  Standard, iPhone Duo open / folded, iPad and Square 4K presets
+  (`MandazaCore/MandazaExportSizes.swift`).
   Rendering is off-main via `UIGraphicsImageRenderer`, so the UI never
   hangs while saving.
 - **Accessibility.** VoiceOver labels on every control, `accessibilityReduceMotion`
