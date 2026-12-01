@@ -21,6 +21,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Hexagon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -40,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.lukesteuber.mandaza.core.MandazaPalettes
 
 @Composable
-fun MandazaSettings(state: MandazaAppState, onFavorites: () -> Unit, onNotices: () -> Unit = {}) {
+fun MandazaSettings(state: MandazaAppState, onFavorites: () -> Unit, onNotices: () -> Unit = {}, onTangles: () -> Unit = {}) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -49,6 +51,24 @@ fun MandazaSettings(state: MandazaAppState, onFavorites: () -> Unit, onNotices: 
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Text("Tune Mandaza", style = MaterialTheme.typography.headlineSmall)
+        SettingSection("Bonus") {
+            // One stop for a screen reader: "Tangles, a puzzle drawn in Mandaza's lines, button".
+            Row(
+                Modifier.fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .clickable(role = Role.Button, onClickLabel = "Open") { state.persist(); onTangles() }
+                    .semantics(mergeDescendants = true) {},
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Icon(Icons.Outlined.Hexagon, contentDescription = null, tint = Color(0xFF48BFE3))
+                Column(Modifier.weight(1f)) {
+                    Text("Tangles")
+                    Text("A puzzle drawn in Mandaza's lines", style = MaterialTheme.typography.bodySmall, color = Color(0xFF9AA5B4))
+                }
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = Color(0xFF9AA5B4))
+            }
+        }
         SettingSection("Palette") {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MandazaPalettes.all.forEach { palette ->

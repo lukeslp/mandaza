@@ -38,6 +38,16 @@ public enum MandazaScreenshot {
         return current
     }
 
+    /// Open Tangles, the bonus puzzle, at launch: `MANDAZA_OPEN_TANGLES=1`, for
+    /// screenshots and checks on simulators that cannot be tapped. Inert in release.
+    public static var opensTanglesAtLaunch: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["MANDAZA_OPEN_TANGLES"] == "1"
+        #else
+        return false
+        #endif
+    }
+
     /// Pin the Zen clock position for a capture: `MANDAZA_CLOCK_POSITION=center|upperThird|…`.
     public static func clockPosition(_ current: ZenClockPosition) -> ZenClockPosition {
         #if DEBUG

@@ -26,6 +26,10 @@ struct ContentView: View {
     @State private var configOverride: EngineConfig?
     @State private var canvasSize: CGSize = .zero
     @State private var showSettings = false
+    /// Tangles, the bonus puzzle, full screen. Chosen in Tune, it opens once
+    /// the Tune sheet has gone, and closes back to the canvas.
+    @State private var showTangles = false
+    @State private var tanglesAfterSettings = false
     @State private var exportInProgress = false
     @State private var exportAlert: ExportAlert? = nil
     /// Size of the last render, so "Try Smaller" keeps its shape.
@@ -79,6 +83,8 @@ struct ContentView: View {
                                   seed: seed,
                                   paletteId: MandazaScreenshot.palette(settings.paletteId),
                                   config: effectiveConfig,
+                                  // Frozen while Tangles covers it.
+                                  cadence: showTangles ? .paused : .smooth,
                                   reactivity: settings.reactivity,
                                   onIdleChange: handleIdleChange(_:),
                                   modulationSource: reactor.source,
@@ -140,14 +146,27 @@ struct ContentView: View {
             }
 
             // Layer 3 — grounded controls. The shelf remains a continuous
-            // bottom surface and fades down after idle time.
-            VStack(spacing: 8) {
-                Spacer()
-                if showRecents, !recents.isEmpty {
-                    recentsStrip
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+            // bottom surface and fades down after idle time. Its buttons are
+            // centered on the whole screen, like the mandala and the Zen
+            // clock: the same inset on both sides, the larger of the two. On
+            // the folded iPhone Duo only the trailing side has one (the
+            // camera column), and centering in the safe area alone put the
+            // buttons about 40 pt left of the art's center.
+            // The reader keeps to the safe area, so it can report the insets
+            // (one that ignores the safe area reads them as zero); the stack
+            // inside runs to the screen's edges and applies them itself.
+            GeometryReader { geo in
+                let insets = geo.safeAreaInsets
+                let side = max(insets.leading, insets.trailing)
+                VStack(spacing: 8) {
+                    Spacer()
+                    if showRecents, !recents.isEmpty {
+                        recentsStrip(side: side)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                    controlBar(side: side, bottom: insets.bottom)
                 }
-                controlBar
+                .ignoresSafeArea()
             }
             .opacity(controlsFaded ? 0 : 1)
             .allowsHitTesting(!controlsFaded)
@@ -191,11 +210,34 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
-        .sheet(isPresented: $showSettings) {
+        .sheet(isPresented: $showSettings, onDismiss: {
+            if tanglesAfterSettings {
+                tanglesAfterSettings = false
+                showTangles = true
+            }
+        }) {
             SettingsSheet(settings: settings,
                           loadFavorite: loadFavorite(_:),
                           reactor: reactor,
-                          toggleReactor: applyMusicResponsivity)
+                          toggleReactor: applyMusicResponsivity,
+                          playTangles: {
+                              tanglesAfterSettings = true
+                              showSettings = false
+                          })
+        }
+        .fullScreenCover(isPresented: $showTangles) {
+            TanglesScreen { showTangles = false }
+        }
+        .onChange(of: showTangles) { _, open in
+            // The canvas, microphone and tilt rest while the puzzle is up,
+            // as they do in the background, and pick up again after.
+            if open {
+                controlsFadeTask?.cancel()
+                handleScenePhase(.background)
+            } else if scenePhase == .active {
+                handleScenePhase(.active)
+                noteInteraction()
+            }
         }
         .alert(item: $exportAlert) { alert in
             switch alert.kind {
@@ -218,7 +260,12 @@ struct ContentView: View {
                     dismissButton: .default(Text("OK")))
             }
         }
-        .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
+        .onChange(of: scenePhase) { _, phase in
+            // Coming back to the app with Tangles still up resumes nothing
+            // underneath; closing Tangles does that.
+            if showTangles, phase == .active { return }
+            handleScenePhase(phase)
+        }
         .onReceive(NotificationCenter.default.publisher(
             for: UIAccessibility.voiceOverStatusDidChangeNotification
         )) { _ in handleAssistiveTechnologyChange() }
@@ -260,6 +307,7 @@ struct ContentView: View {
         .onOpenURL { handleIncomingURL($0) }
         .onAppear {
             reviewTracker.recordSession()
+            if MandazaScreenshot.opensTanglesAtLaunch { showTangles = true }
             scheduleControlsFade()
             applyTilt()
             WatchSyncController.shared.activate()
@@ -287,7 +335,7 @@ struct ContentView: View {
         // failures must not erase the preference (nor may the forced stop
         // on backgrounding, hence the scenePhase guard).
         .onChange(of: reactor.source.isActive) { _, active in
-            if scenePhase == .active, active || reactor.state == .idle {
+            if scenePhase == .active, !showTangles, active || reactor.state == .idle {
                 settings.musicMode = active
             }
         }
@@ -332,7 +380,9 @@ struct ContentView: View {
 
     // MARK: - Control bar
 
-    private var controlBar: some View {
+    /// `side` is the inset kept on both sides and `bottom` the safe area
+    /// below; the shelf's surface itself runs to the screen's edges.
+    private func controlBar(side: CGFloat, bottom: CGFloat) -> some View {
         let accent = BL.accent(for: settings.paletteId)
         return HStack(alignment: .center, spacing: 10) {
             // Footer order: History · Favorites · Zen (center) · Settings · Save.
@@ -408,11 +458,13 @@ struct ContentView: View {
         .padding(.bottom, 10)
         .frame(maxWidth: Self.shelfContentMaxWidth)
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, side)
+        .padding(.bottom, bottom)
         .background {
             // The shelf runs to the screen's edges, under the home indicator
             // and the folded iPhone Duo's camera column, so the mandala never
             // shows through a strip beside or below it. The buttons stay
-            // inside the safe area.
+            // clear of both, centered on the screen.
             Rectangle()
                 .fill(BL.void.opacity(0.92))
                 .overlay(alignment: .top) {
@@ -431,7 +483,7 @@ struct ContentView: View {
 
     // MARK: - Recents strip
 
-    private var recentsStrip: some View {
+    private func recentsStrip(side: CGFloat) -> some View {
         let accent = BL.accent(for: settings.paletteId)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -474,6 +526,7 @@ struct ContentView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: Self.shelfContentMaxWidth)
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, side)
         .background {
             Rectangle()
                 .fill(BL.void.opacity(0.96))
@@ -917,6 +970,8 @@ private struct SettingsSheet: View {
     /// Reconciles the live reactor with the current Zen + Music-responsivity
     /// state — invoked by the host when the responsivity toggle changes.
     let toggleReactor: () -> Void
+    /// Opens Tangles, the bonus puzzle (after this sheet closes).
+    let playTangles: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var clockFormBinding: Binding<ZenClockForm> {
@@ -971,6 +1026,38 @@ private struct SettingsSheet: View {
         let accent = BL.accent(for: settings.paletteId)
         return NavigationStack {
             Form {
+                Section {
+                    Button(action: playTangles) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "hexagon")
+                                .font(.system(size: 20))
+                                .foregroundStyle(accent)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tangles")
+                                    .font(.bl(15))
+                                    .foregroundStyle(BL.paper)
+                                Text("A puzzle drawn in Mandaza's lines")
+                                    .font(.bl(12))
+                                    .foregroundStyle(BL.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(BL.muted)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Tangles, a puzzle drawn in Mandaza's lines")
+                    .accessibilityHint("Opens the bonus puzzle full screen.")
+                } header: {
+                    blHeader("Bonus", accent: accent)
+                }
+                .listRowBackground(BL.deep)
+
                 Section {
                     Toggle("Zen Mode", isOn: $settings.zenMode.animation())
                         .font(.bl(15))
