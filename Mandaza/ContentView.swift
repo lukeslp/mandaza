@@ -140,14 +140,27 @@ struct ContentView: View {
             }
 
             // Layer 3 — grounded controls. The shelf remains a continuous
-            // bottom surface and fades down after idle time.
-            VStack(spacing: 8) {
-                Spacer()
-                if showRecents, !recents.isEmpty {
-                    recentsStrip
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+            // bottom surface and fades down after idle time. Its buttons are
+            // centered on the whole screen, like the mandala and the Zen
+            // clock: the same inset on both sides, the larger of the two. On
+            // the folded iPhone Duo only the trailing side has one (the
+            // camera column), and centering in the safe area alone put the
+            // buttons about 40 pt left of the art's center.
+            // The reader keeps to the safe area, so it can report the insets
+            // (one that ignores the safe area reads them as zero); the stack
+            // inside runs to the screen's edges and applies them itself.
+            GeometryReader { geo in
+                let insets = geo.safeAreaInsets
+                let side = max(insets.leading, insets.trailing)
+                VStack(spacing: 8) {
+                    Spacer()
+                    if showRecents, !recents.isEmpty {
+                        recentsStrip(side: side)
+                            .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    }
+                    controlBar(side: side, bottom: insets.bottom)
                 }
-                controlBar
+                .ignoresSafeArea()
             }
             .opacity(controlsFaded ? 0 : 1)
             .allowsHitTesting(!controlsFaded)
@@ -332,7 +345,9 @@ struct ContentView: View {
 
     // MARK: - Control bar
 
-    private var controlBar: some View {
+    /// `side` is the inset kept on both sides and `bottom` the safe area
+    /// below; the shelf's surface itself runs to the screen's edges.
+    private func controlBar(side: CGFloat, bottom: CGFloat) -> some View {
         let accent = BL.accent(for: settings.paletteId)
         return HStack(alignment: .center, spacing: 10) {
             // Footer order: History · Favorites · Zen (center) · Settings · Save.
@@ -408,11 +423,13 @@ struct ContentView: View {
         .padding(.bottom, 10)
         .frame(maxWidth: Self.shelfContentMaxWidth)
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, side)
+        .padding(.bottom, bottom)
         .background {
             // The shelf runs to the screen's edges, under the home indicator
             // and the folded iPhone Duo's camera column, so the mandala never
             // shows through a strip beside or below it. The buttons stay
-            // inside the safe area.
+            // clear of both, centered on the screen.
             Rectangle()
                 .fill(BL.void.opacity(0.92))
                 .overlay(alignment: .top) {
@@ -431,7 +448,7 @@ struct ContentView: View {
 
     // MARK: - Recents strip
 
-    private var recentsStrip: some View {
+    private func recentsStrip(side: CGFloat) -> some View {
         let accent = BL.accent(for: settings.paletteId)
         return VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -474,6 +491,7 @@ struct ContentView: View {
         .padding(.vertical, 10)
         .frame(maxWidth: Self.shelfContentMaxWidth)
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, side)
         .background {
             Rectangle()
                 .fill(BL.void.opacity(0.96))
