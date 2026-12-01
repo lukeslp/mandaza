@@ -294,6 +294,7 @@ struct ContentView: View {
         .onOpenURL { handleIncomingURL($0) }
         .onAppear {
             reviewTracker.recordSession()
+            if MandazaScreenshot.opensTanglesAtLaunch { showTangles = true }
             scheduleControlsFade()
             applyTilt()
             WatchSyncController.shared.activate()
