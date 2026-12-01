@@ -13,6 +13,7 @@ Features:
 - Home Screen and StandBy widgets
 - Export presets for iPhone, iPad, and Square 4K
 - Deterministic seeds for reproducible visuals
+- Tangles, a bonus puzzle in Tune: turn hexagonal tiles until every line closes, and each solved board grows into a whole Mandaza
 - Apple Watch companion: a full watch face with tap to regenerate, Digital Crown to cycle palettes, and long-press for settings — your iPhone's look mirrors to the watch automatically, and Send to Watch pushes the current or any favorited design to your wrist instantly
 
 Privacy first:
