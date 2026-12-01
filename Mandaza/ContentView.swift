@@ -26,6 +26,10 @@ struct ContentView: View {
     @State private var configOverride: EngineConfig?
     @State private var canvasSize: CGSize = .zero
     @State private var showSettings = false
+    /// Tangles, the bonus puzzle, full screen. Chosen in Tune, it opens once
+    /// the Tune sheet has gone, and closes back to the canvas.
+    @State private var showTangles = false
+    @State private var tanglesAfterSettings = false
     @State private var exportInProgress = false
     @State private var exportAlert: ExportAlert? = nil
     /// Size of the last render, so "Try Smaller" keeps its shape.
@@ -79,6 +83,8 @@ struct ContentView: View {
                                   seed: seed,
                                   paletteId: MandazaScreenshot.palette(settings.paletteId),
                                   config: effectiveConfig,
+                                  // Frozen while Tangles covers it.
+                                  cadence: showTangles ? .paused : .smooth,
                                   reactivity: settings.reactivity,
                                   onIdleChange: handleIdleChange(_:),
                                   modulationSource: reactor.source,
@@ -191,11 +197,34 @@ struct ContentView: View {
                     .transition(.opacity)
             }
         }
-        .sheet(isPresented: $showSettings) {
+        .sheet(isPresented: $showSettings, onDismiss: {
+            if tanglesAfterSettings {
+                tanglesAfterSettings = false
+                showTangles = true
+            }
+        }) {
             SettingsSheet(settings: settings,
                           loadFavorite: loadFavorite(_:),
                           reactor: reactor,
-                          toggleReactor: applyMusicResponsivity)
+                          toggleReactor: applyMusicResponsivity,
+                          playTangles: {
+                              tanglesAfterSettings = true
+                              showSettings = false
+                          })
+        }
+        .fullScreenCover(isPresented: $showTangles) {
+            TanglesScreen { showTangles = false }
+        }
+        .onChange(of: showTangles) { _, open in
+            // The canvas, microphone and tilt rest while the puzzle is up,
+            // as they do in the background, and pick up again after.
+            if open {
+                controlsFadeTask?.cancel()
+                handleScenePhase(.background)
+            } else if scenePhase == .active {
+                handleScenePhase(.active)
+                noteInteraction()
+            }
         }
         .alert(item: $exportAlert) { alert in
             switch alert.kind {
@@ -218,7 +247,12 @@ struct ContentView: View {
                     dismissButton: .default(Text("OK")))
             }
         }
-        .onChange(of: scenePhase) { _, phase in handleScenePhase(phase) }
+        .onChange(of: scenePhase) { _, phase in
+            // Coming back to the app with Tangles still up resumes nothing
+            // underneath; closing Tangles does that.
+            if showTangles, phase == .active { return }
+            handleScenePhase(phase)
+        }
         .onReceive(NotificationCenter.default.publisher(
             for: UIAccessibility.voiceOverStatusDidChangeNotification
         )) { _ in handleAssistiveTechnologyChange() }
@@ -287,7 +321,7 @@ struct ContentView: View {
         // failures must not erase the preference (nor may the forced stop
         // on backgrounding, hence the scenePhase guard).
         .onChange(of: reactor.source.isActive) { _, active in
-            if scenePhase == .active, active || reactor.state == .idle {
+            if scenePhase == .active, !showTangles, active || reactor.state == .idle {
                 settings.musicMode = active
             }
         }
@@ -917,6 +951,8 @@ private struct SettingsSheet: View {
     /// Reconciles the live reactor with the current Zen + Music-responsivity
     /// state — invoked by the host when the responsivity toggle changes.
     let toggleReactor: () -> Void
+    /// Opens Tangles, the bonus puzzle (after this sheet closes).
+    let playTangles: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     private var clockFormBinding: Binding<ZenClockForm> {
@@ -971,6 +1007,38 @@ private struct SettingsSheet: View {
         let accent = BL.accent(for: settings.paletteId)
         return NavigationStack {
             Form {
+                Section {
+                    Button(action: playTangles) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "hexagon")
+                                .font(.system(size: 20))
+                                .foregroundStyle(accent)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Tangles")
+                                    .font(.bl(15))
+                                    .foregroundStyle(BL.paper)
+                                Text("A puzzle drawn in Mandaza's lines")
+                                    .font(.bl(12))
+                                    .foregroundStyle(BL.muted)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(BL.muted)
+                                .accessibilityHidden(true)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("Tangles, a puzzle drawn in Mandaza's lines")
+                    .accessibilityHint("Opens the bonus puzzle full screen.")
+                } header: {
+                    blHeader("Bonus", accent: accent)
+                }
+                .listRowBackground(BL.deep)
+
                 Section {
                     Toggle("Zen Mode", isOn: $settings.zenMode.animation())
                         .font(.bl(15))

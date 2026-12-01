@@ -37,6 +37,11 @@ targets:
     platform: iOS
     sources:
       - path: Mandaza
+      # Tangles, the bonus puzzle: the web payload scripts/export-tangles.py
+      # writes, shared with Android, bundled as the "tangles" folder.
+      - path: android/app/src/main/assets/tangles
+        type: folder
+        buildPhase: resources
       - path: MandazaCore
         excludes:
           - Package.swift
