@@ -6,3 +6,13 @@ into a loop. Each solved board grows into a
 whole Mandaza around it, and you can save the
 picture to Photos. There are 110 boards, and
 it plays offline, like the rest of Mandaza.
+
+Tilt for depth now works in landscape: hold
+your iPhone or iPad sideways and the art
+follows your tilt the right way.
+
+On iPhone Duo the shelf reaches the edges of
+the screen with its buttons centered, the Zen
+clock sits in the middle, and Save offers
+sizes for both Duo screens and for current
+iPhones and iPads.
