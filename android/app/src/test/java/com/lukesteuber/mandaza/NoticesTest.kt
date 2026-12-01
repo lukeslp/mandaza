@@ -48,6 +48,7 @@ class NoticesTest {
         for (required in listOf(
             NOTICES_SUMMARY_FILE, "Mandaza-MIT.txt", "Apache-2.0.txt", "Johannes-Baagoe-MIT.txt",
             "Dillon-Loops-MIT.txt", "Dillon-Controlled-Loops-MIT.txt", "GRC-Public-Domain.txt",
+            "Tangles-MIT.txt", "IBM-Plex-OFL-1.1.txt",
         )) assertTrue("$required is missing from shared assets", required in names)
         for (name in names) assertTrue("$name is empty", File(directory, name).readText().isNotBlank())
     }

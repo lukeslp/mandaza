@@ -34,6 +34,9 @@ moves a target stops the export instead of shipping a half-applied payload:
    "lukesteuber.com/minimal/" stamp (the call and its one-line definition
    go), as Mandaza's own saves carry none.
 
+It also copies Tangles' MIT license and the IBM Plex font license into
+LICENSES/ and the Android app's Open-source notices (assets/licenses/).
+
 Usage (from the repository root):
     python3 scripts/export-tangles.py            # write the payload and tangles/PAYLOAD.txt
     python3 scripts/export-tangles.py --check    # rebuild in a temporary folder; fail if it differs
@@ -57,6 +60,13 @@ SOURCE = ROOT / "tangles" / "source"
 SHELL = ROOT / "tangles" / "shell"
 OUT = ROOT / "android" / "app" / "src" / "main" / "assets" / "tangles"
 RECORD = ROOT / "tangles" / "PAYLOAD.txt"
+# Tangles' notices beside Mandaza's own: the repository's LICENSES/ and the
+# Android app's Open-source notices (assets/licenses/), as copies of the
+# synced files.
+NOTICES = {
+    "LICENSE": ("LICENSES/Tangles-MIT.txt", "android/app/src/main/assets/licenses/Tangles-MIT.txt"),
+    "fonts/OFL.txt": ("LICENSES/IBM-Plex-OFL-1.1.txt", "android/app/src/main/assets/licenses/IBM-Plex-OFL-1.1.txt"),
+}
 
 LEFT_OUT = {"og.png", "bridge-client.js"}
 SET_PAGES = {f"{d}/index.html" for d in ("octagons", "hexagons-squares", "dodecagons", "hexagons-triangles", "squares", "triangles")}
@@ -146,9 +156,25 @@ def page(text: str, name: str) -> str:
     return text
 
 
+def unwrap(text: str) -> list[str]:
+    """A license's paragraphs, rejoined: the files are wrapped for an 80-column
+    page, so lines inside a paragraph join with a space, while a list item
+    starts a line of its own. No words are dropped."""
+    item = re.compile(r"^(-|\*|\([0-9a-zA-Z]+\)|[0-9]+\.)\s")
+    out = []
+    for para in re.split(r"\n[ \t]*\n", text.replace("\r\n", "\n").strip()):
+        lines = [l.strip() for l in para.splitlines() if l.strip()]
+        joined = lines[0]
+        for line in lines[1:]:
+            joined += ("\n" if item.match(line) else " ") + line
+        out.append(joined)
+    return out
+
+
 def licenses_page(source: Path) -> str:
     def block(title: str, path: Path) -> str:
-        return f'<h2>{html.escape(title)}</h2>\n<pre>{html.escape(path.read_text().strip())}</pre>\n'
+        paragraphs = "".join(f'<p class="notice">{html.escape(p)}</p>\n' for p in unwrap(path.read_text()))
+        return f'<h2>{html.escape(title)}</h2>\n{paragraphs}'
     template = (SHELL / "licenses.html").read_text()
     body = block("Tangles · MIT License", source / "LICENSE") + block("IBM Plex Sans and IBM Plex Mono · SIL Open Font License 1.1", source / "fonts" / "OFL.txt")
     return replace_once(template, "<!-- notices -->\n", body, "tangles/shell/licenses.html notices marker")
@@ -249,9 +275,16 @@ def main() -> None:
             recorded = [l for l in RECORD.read_text().splitlines() if re.match(r"^[0-9a-f]{64}  ", l)] if RECORD.exists() else []
             if recorded != want:
                 die("tangles/PAYLOAD.txt does not list the payload's checksums; run scripts/export-tangles.py")
+            for src, copies in NOTICES.items():
+                for dest in copies:
+                    if not (ROOT / dest).is_file() or (ROOT / dest).read_bytes() != (SOURCE / src).read_bytes():
+                        die(f"{dest} is not a copy of tangles/source/{src}; run scripts/export-tangles.py")
         print(f"export-tangles: payload matches ({len(want)} files)")
         return
     files = export(OUT)
+    for src, copies in NOTICES.items():
+        for dest in copies:
+            shutil.copyfile(SOURCE / src, ROOT / dest)
     record(OUT)
     print(f"export-tangles: {len(files)} files -> {OUT.relative_to(ROOT)}")
 

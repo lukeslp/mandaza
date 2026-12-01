@@ -7,7 +7,7 @@
 
 upstream        https://github.com/lukeslp/game-riffs loop/ at d13aa1829713611b73e2bc8d6ac7b17df5fc98f6
 source_commit   f133882aa854c11a86758234210ee8b16ab2f3a0
-shell_commit    uncommitted
+shell_commit    7715ecbd063fcb20a9502a12c5ccf3a14733db40
 
 04965135e36d62a6361f4934f7b25b14644a3f9dc0702b19d4f21b942ee13760  LICENSE.txt
 2b10b0676782202b63768e1e6d2714c744a6a5ef18547eeff8227497573e7933  access.js
@@ -27,7 +27,7 @@ b1671da665dc6b4be7f9da548fee397e547fece8b4be609a1698fc0a090413b8  experiments.js
 db71f8a28ad8501544fb4e7668e3c6d0b731760b6f20de3525ebaeba597f1922  fonts/IBMPlexSans-400.woff2
 7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da  fonts/OFL.txt
 971db1e78b461cf6bbf0e46af8a2c071e4fb55cb0f2256542b30f5985e67d554  index.html
-25ef4485a88ac9a379eafc05ece8e5c5fab0dab189d90c07c8ae48aea649b047  licenses.html
+cdc0cfce91cbcab05d11760f0fb4aa644f4bc83a700ab6dab40edaee8c9607f7  licenses.html
 abab5929831eb295e1598897b12863cb6cd0717a1ae0918700860d0f6ec5827a  loop.css
 bb2c9d63f372c89ce58fdb457aad8bde64e9b9a8eda2e96a196bba3398f90360  loop.js
 16ac3690064f3e6c16600d84d64d56b02ce7467a38e6d79851f46735d05868b3  mandaza-shell.js

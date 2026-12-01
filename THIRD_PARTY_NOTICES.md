@@ -35,6 +35,20 @@ Earlier Charlotte Dann / David Siaw credits identify related artistic references
 not the demonstrated source of this engine. Truchet's historical mathematics
 does not put modern implementations in the public domain.
 
+## Tangles, the bonus puzzle
+
+Tangles, played from Tune on iPhone, iPad and Android, is Luke Steuber's web
+game from https://github.com/lukeslp/game-riffs (`loop/`), MIT licensed,
+copyright 2026 Luke Steuber: `LICENSES/Tangles-MIT.txt`. Its source snapshot
+and commit are in `tangles/` (`tangles/SOURCE.json`), and the app copy in
+`android/app/src/main/assets/tangles/` is written from it by
+`scripts/export-tangles.py`, whose header lists every change. The game's type
+is IBM Plex Sans and IBM Plex Mono, copyright 2017 IBM Corp., under the SIL
+Open Font License 1.1: `LICENSES/IBM-Plex-OFL-1.1.txt`, also shipped beside
+the fonts as `fonts/OFL.txt`. Tangles' own Settings and Help sheets link a
+licenses page with both texts. The puzzle's finish ports the Mandaza drawing
+to JavaScript and carries no third-party code.
+
 ## Android runtime dependencies
 
 The exact 96 runtime coordinates, 63 binary artifacts, source locations and
