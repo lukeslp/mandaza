@@ -456,6 +456,19 @@
     if(prefs.mode!=='off')requestAnimationFrame(()=>ensure(e=>e.set(false)));
 
   }
+  // Safe-area insets can arrive after the first layout with no change in window size: WebKit on the folded iPhone
+  // Duo's outer screen hands over the camera column late. A hidden fixed probe sized by the insets notices, and one
+  // resize event lets every game refit to the room it now has.
+  (()=>{
+    if(!('ResizeObserver' in window)||document.getElementById('control-insets'))return;
+    const probe=document.createElement('div');probe.id='control-insets';probe.setAttribute('aria-hidden','true');
+    probe.style.cssText='position:fixed;top:0;left:0;width:calc(1px + env(safe-area-inset-left) + env(safe-area-inset-right));height:calc(1px + env(safe-area-inset-top) + env(safe-area-inset-bottom));visibility:hidden;pointer-events:none;z-index:-1';
+    (document.body||document.documentElement).append(probe);
+    // Layout size, not the painted box: a game that tilts or scales the page must not look like an inset change.
+    const size=()=>probe.offsetWidth+'x'+probe.offsetHeight;
+    let last=size(),queued=false;
+    new ResizeObserver(()=>{const now=size();if(now===last||queued)return;last=now;queued=true;requestAnimationFrame(()=>{queued=false;dispatchEvent(new Event('resize'));});}).observe(probe);
+  })();
   if(!apply()){
     observer=new MutationObserver(()=>{if(apply())observer.disconnect();});
     observer.observe(document.body,{childList:true,subtree:true});
