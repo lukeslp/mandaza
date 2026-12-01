@@ -287,6 +287,10 @@ fun MandazaApp(state: MandazaAppState, activity: ComponentActivity) {
                     state,
                     onFavorites = { sheet = Sheet.Favorites },
                     onNotices = { sheet = Sheet.Notices },
+                    onTangles = {
+                        sheet = null
+                        context.startActivity(Intent(context, TanglesActivity::class.java))
+                    },
                 )
             }
             Sheet.Notices -> NoticesSheet(onDismiss = { sheet = null })

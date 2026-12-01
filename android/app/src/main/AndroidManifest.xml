@@ -29,5 +29,25 @@
                 <data android:scheme="mandaza" />
             </intent-filter>
         </activity>
+        <!-- Tangles, the bonus puzzle: a web view over assets/tangles/ only. -->
+        <activity
+            android:name=".TanglesActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/tangles_title"
+            android:theme="@style/Theme.Mandaza" />
+        <!-- Shares a finished Tangles picture from the app's cache with the share sheet. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.tangles"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/tangles_pictures" />
+        </provider>
+        <!-- WebView would otherwise send usage metrics and Safe Browsing lookups to Google. -->
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
     </application>
 </manifest>
