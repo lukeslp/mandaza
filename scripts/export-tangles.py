@@ -32,7 +32,11 @@ moves a target stops the export instead of shipping a half-applied payload:
    app's web view catches) and is named "Back to Mandaza".
 4. In loop.js: a saved picture no longer carries the
    "lukesteuber.com/minimal/" stamp (the call and its one-line definition
-   go), as Mandaza's own saves carry none.
+   go), as Mandaza's own saves carry none. The web page's play counter,
+   tally(), which sends GoatCounter events on the web (game-riffs from
+   December 2026 on), becomes an empty function, so the payload names no
+   counter at all; its calls stay and do nothing. A snapshot synced before
+   it has no tally() to empty.
 
 It also copies Tangles' MIT license and the IBM Plex font license into
 LICENSES/ and the Android app's Open-source notices (assets/licenses/).
@@ -96,6 +100,9 @@ CONTROLS_EDITS = [
 ]
 # The stamp's own one-line definition goes too, so the payload names no web address.
 STAMP = re.compile(r"^  function stampMinimal\(canvas,ink\)\{[^\n]*\}\n", re.M)
+# The web page's play counter (game-riffs from December 1, 2026 on). Its calls stay; the definition becomes empty.
+TALLY = re.compile(r"^  function tally\(name\)\{try\{window\.goatcounter&&window\.goatcounter\.count&&window\.goatcounter\.count\(\{path:'loop/'\+name,title:'Tangles '\+name,event:true\}\);\}catch\(_\)\{\}\}\n", re.M)
+TALLY_OFF = "  function tally() {}\n"
 LOOP_EDITS = [
     ("await frameStep(); ox.drawImage(lines, 0, 0); stampMinimal(out, '#fff');", "await frameStep(); ox.drawImage(lines, 0, 0);", "loop.js picture stamp"),
 ]
@@ -218,6 +225,11 @@ def export(out: Path) -> list[str]:
     for old, new, what in LOOP_EDITS:
         loop = replace_once(loop, old, new, what)
     loop = sub_once(loop, STAMP, "", "loop.js stampMinimal() definition")
+    # A snapshot synced before December 1, 2026 has no tally(); one from then on has exactly one.
+    tallies = len(TALLY.findall(loop))
+    if tallies > 1:
+        die(f"loop.js tally() definition: expected at most one, found {tallies}. Tangles changed; update scripts/export-tangles.py.")
+    loop = TALLY.sub(lambda _m: TALLY_OFF, loop)
     (out / "loop.js").write_text(loop)
 
     # Nothing left in the payload may name a host, a socket or the web index,
