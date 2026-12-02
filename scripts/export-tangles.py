@@ -140,6 +140,13 @@ def page(text: str, name: str) -> str:
         if cards < 4:
             die(f"{name} social-card <meta>s: expected several, found {cards}. Tangles changed; update scripts/export-tangles.py.")
         text = CARD_META.sub("", text)
+    else:
+        # experiments.html counts web visits from game-riffs PR 302 on; a
+        # snapshot synced before that has no tag. Either way none ships.
+        found = len(ANALYTICS.findall(text))
+        if found > 1:
+            die(f"{name} GoatCounter <script>: expected at most one, found {found}. Tangles changed; update scripts/export-tangles.py.")
+        text = ANALYTICS.sub("", text)
     for gone in ('property="og:', 'name="twitter:', "goatcounter"):
         if gone in text:
             die(f"{name} still has {gone!r}; update scripts/export-tangles.py")
