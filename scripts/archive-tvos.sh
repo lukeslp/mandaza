@@ -11,7 +11,7 @@
 # Requires: xcodegen, Xcode with tvOS SDK, Apple Developer membership.
 #
 # Environment:
-#   SKIP_TESTS=1  — skip the pre-archive Debug `xcodebuild build` smoke on tvOS Simulator.
+#   SKIP_TESTS=1: skip the pre-archive Debug `xcodebuild build` smoke on tvOS Simulator.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -64,7 +64,7 @@ xcodebuild \
         echo "    • App ID 'com.lukesteuber.mandaza.tv' is missing or App Groups is not enabled"
         echo "    • App Group 'group.com.lukesteuber.mandaza' is not enabled on the tvOS App ID"
         echo "    • No matching App Store distribution profile is installed"
-        echo "  See PROVISIONING.md and TESTFLIGHT.md." >&2
+        echo "  See README.md#apple-signing-and-uploads." >&2
         exit 1
     }
 

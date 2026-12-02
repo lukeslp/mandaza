@@ -1,8 +1,9 @@
 # Mandaza for Android and Wear OS
 
 Native Jetpack Compose ports of Mandaza. The phone/tablet app is the supported
-Android release. It does not use a WebView or require a server. Experimental
-Wear OS source remains in the repository but is outside the release scope.
+Android release. Its art renderer is native Compose; the bundled Tangles
+puzzle runs offline in a WebView. No server is required. Experimental Wear OS
+source remains in the repository but is outside the release scope.
 
 The phone/tablet application ID is `app.mandaza.android`. Kotlin source keeps
 the established `com.lukesteuber.mandaza` namespace, and the experimental Wear
@@ -39,8 +40,8 @@ New phone codes must exceed every issued code across direct, Play, Amazon and
 F-Droid, including private candidates. The Play flavor is 1.3.10 (10317): 10312 to
 10314 are private Amazon candidates and 10315 and 10316 were unreleased Play bundles.
 Direct 1.3.11 is 10318 and F-Droid took 10319 (1.3.12) and 10320 (1.3.13), so a new build needs at
-least 10321. Check the release toolkit ledger first. Exact known artifacts
-can be staged again unchanged. `scripts/stage-android-release.sh` checks the APK
+least 10322 because the Amazon candidate uses 10321. Check the release
+toolkit ledger first. Exact known artifacts can be staged again unchanged. `scripts/stage-android-release.sh` checks the APK
 against that ledger before staging. Different store signing keys and lower
 version codes can still prevent switching channels in place.
 
@@ -77,7 +78,14 @@ device evidence and [AMAZON-RELEASE.md](AMAZON-RELEASE.md) for open gates.
 Signed release builds read the keystore from four environment variables:
 `MANDAZA_ANDROID_STORE_FILE`, `MANDAZA_ANDROID_STORE_PASSWORD`,
 `MANDAZA_ANDROID_KEY_ALIAS` and `MANDAZA_ANDROID_KEY_PASSWORD`. Supply them
-from your own secret store, then run the stage script from the repository root:
+from your own secret store. Release staging also requires a separate
+`android-release-toolkit` checkout with its issued-version ledger. Obtain a
+current copy from the maintainer and place it beside this repository, or set
+`ANDROID_RELEASE_TOOLKIT=/path/to/android-release-toolkit`. The checkout must
+contain the executable `scripts/android-release` and its
+`releases/version-codes.json` ledger. It runs directly from the checkout with
+Python 3.11+; no package installation is needed. Debug builds and tests do not
+require it. Then run the stage script from the repository root:
 
 ```sh
 scripts/stage-android-release.sh
@@ -100,3 +108,7 @@ separate release tracks and still build without shrinking.
 
 Release signing material and its passwords remain outside the repository.
 Google Play login, upload, and submission remain manual.
+
+## License
+
+MIT. See [LICENSE](../LICENSE) and [third-party notices](../THIRD_PARTY_NOTICES.md).

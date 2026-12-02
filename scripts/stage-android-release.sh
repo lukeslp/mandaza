@@ -12,6 +12,14 @@ case "$distribution" in
   *) echo "MANDAZA_DISTRIBUTION must be direct, play, or amazon" >&2; exit 1 ;;
 esac
 
+# Release staging needs the separate toolkit checkout and issued-version ledger.
+release_toolkit=${ANDROID_RELEASE_TOOLKIT:-"$repo_root/../android-release-toolkit"}
+if [ ! -x "$release_toolkit/scripts/android-release" ] || [ ! -f "$release_toolkit/releases/version-codes.json" ]; then
+  echo "Set ANDROID_RELEASE_TOOLKIT to a toolkit checkout with scripts/android-release and releases/version-codes.json." >&2
+  echo "See android/README.md#build-and-test for setup." >&2
+  exit 1
+fi
+
 for variable in MANDAZA_ANDROID_STORE_FILE MANDAZA_ANDROID_STORE_PASSWORD MANDAZA_ANDROID_KEY_ALIAS MANDAZA_ANDROID_KEY_PASSWORD; do
   value=$(printenv "$variable" || true)
   if [ -z "$value" ]; then
@@ -47,7 +55,6 @@ esac
 
 # All phone distribution flavors share an Android package and a signing lineage.
 # Reject new bytes at a code already issued to any channel, including candidates.
-release_toolkit=${ANDROID_RELEASE_TOOLKIT:-"$repo_root/../android-release-toolkit"}
 "$release_toolkit/scripts/android-release" check-version --artifact "$apk" --apksigner "$build_tools/apksigner"
 
 if [ "$distribution" = amazon ]; then

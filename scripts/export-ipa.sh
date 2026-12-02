@@ -32,7 +32,7 @@ xcodebuild \
     -exportPath "${EXPORT_DIR}" \
     -exportOptionsPlist "${OPTIONS}" \
     2>&1 | (which xcbeautify >/dev/null 2>&1 && xcbeautify --quiet || tail -40) || {
-        echo "✗ Export failed. See TESTFLIGHT.md for signing setup." >&2
+        echo "✗ Export failed. See README.md#apple-signing-and-uploads for signing setup." >&2
         exit 1
     }
 

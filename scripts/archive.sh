@@ -14,7 +14,7 @@
 # Requires: xcodegen, Xcode 26.4+, Apple Developer membership.
 #
 # Environment:
-#   SKIP_TESTS=1  — skip the pre-archive `xcodebuild test` gate (local fast path).
+#   SKIP_TESTS=1: skip the pre-archive `xcodebuild test` gate (local fast path).
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -69,7 +69,7 @@ xcodebuild \
         echo "    • Bundle ID 'com.lukesteuber.mandaza' not registered as an App ID with App Groups capability enabled"
         echo "    • No matching distribution provisioning profile installed"
         echo "    • Automatic signing disabled and no profile selected"
-        echo "  See TESTFLIGHT.md for the user-side setup checklist."
+        echo "  See README.md#apple-signing-and-uploads for the user-side setup checklist."
         exit 1
     }
 

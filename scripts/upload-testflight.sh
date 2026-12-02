@@ -4,8 +4,8 @@
 #   scripts/upload-testflight.sh          # iOS Mandaza (build/export/*.ipa)
 #   scripts/upload-testflight.sh --tvos   # tvOS MandazaTV (build/export-tvos/*.ipa)
 #
-# Reads the selected App Store Connect API key from ~/.appstoreconnect/env.sh.
-# See TESTFLIGHT.md for one-time key setup.
+# Reads API-key variables from the environment or APP_STORE_CONNECT_ENV_FILE.
+# See README.md#apple-signing-and-uploads for one-time key setup.
 #
 # Alternative (without API key): export ASC_APPLE_ID and APP_SPECIFIC_PASSWORD
 # environment variables before running.
@@ -52,20 +52,29 @@ IPA="${IPAS[0]}"
 
 echo "→ Uploading ${IPA} (--type ${ALTOOL_TYPE})"
 
-# Prefer the centrally selected API key; never guess from directory ordering.
-KEY_DIR="${HOME}/.appstoreconnect/private_keys"
-ENV_FILE="${HOME}/.appstoreconnect/env.sh"
-if [ -f "${ENV_FILE}" ]; then
+# Use an explicitly selected environment file and key directory.
+ENV_FILE="${APP_STORE_CONNECT_ENV_FILE:-}"
+if [ -n "${ENV_FILE}" ]; then
+    if [ ! -f "${ENV_FILE}" ]; then
+        echo "✗ APP_STORE_CONNECT_ENV_FILE is not a file: ${ENV_FILE}" >&2
+        exit 1
+    fi
     # shellcheck source=/dev/null
     source "${ENV_FILE}"
 fi
+KEY_DIR="${API_PRIVATE_KEYS_DIR:-}"
 KEY_ID="${APP_STORE_CONNECT_API_KEY_KEY_ID:-}"
 KEY_ISSUER="${APP_STORE_CONNECT_API_KEY_ISSUER_ID:-${ASC_API_ISSUER:-}}"
 if [ -n "${KEY_ID}" ] || [ -n "${KEY_ISSUER}" ]; then
     if [ -z "${KEY_ID}" ] || [ -z "${KEY_ISSUER}" ]; then
-        echo "✗ Central API key configuration is incomplete in ${ENV_FILE}." >&2
+        echo "✗ Set both APP_STORE_CONNECT_API_KEY_KEY_ID and APP_STORE_CONNECT_API_KEY_ISSUER_ID." >&2
         exit 1
     fi
+    if [ -z "${KEY_DIR}" ]; then
+        echo "✗ Set API_PRIVATE_KEYS_DIR to your API key directory." >&2
+        exit 1
+    fi
+    export API_PRIVATE_KEYS_DIR="${KEY_DIR}"
     KEY_FILE="${KEY_DIR}/AuthKey_${KEY_ID}.p8"
     if [ ! -f "${KEY_FILE}" ]; then
         echo "✗ Selected API key file is missing: ${KEY_FILE}" >&2
@@ -87,10 +96,11 @@ else
     cat >&2 <<'EOF'
 ✗ No App Store Connect credentials found.
   Either:
-    • Configure the active API key in ~/.appstoreconnect/env.sh
+    • Set APP_STORE_CONNECT_API_KEY_KEY_ID, APP_STORE_CONNECT_API_KEY_ISSUER_ID
+      and API_PRIVATE_KEYS_DIR (optionally in APP_STORE_CONNECT_ENV_FILE)
   Or:
     • Set ASC_APPLE_ID=<your-apple-id> and APP_SPECIFIC_PASSWORD=<app-specific-password>
-  See TESTFLIGHT.md for the one-time setup.
+  See README.md#apple-signing-and-uploads for the one-time setup.
 EOF
     exit 1
 fi

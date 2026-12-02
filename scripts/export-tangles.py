@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build Mandaza's bundled Tangles payload from tangles/source/.
 
-Tangles is Luke Steuber's puzzle from lukeslp/game-riffs (loop/, MIT), synced
+Tangles is the puzzle from lukeslp/game-riffs (loop/, MIT), synced
 into tangles/source/ by scripts/sync-tangles.sh. Mandaza plays it as a bonus in
 a web view on iPhone, iPad and Android. This script is the only thing that
 writes the payload, android/app/src/main/assets/tangles/: Android serves it as
@@ -22,7 +22,7 @@ moves a target stops the export instead of shipping a half-applied payload:
    Content-Security-Policy with one that limits every script, style, font,
    image and connection to the bundled files; links mandaza-shell.js first;
    and replaces each sheet's footer (links to the web games index and
-   lukesteuber.com) with the author credit and a link to licenses.html.
+   lukesteuber.com) with the game name and a link to licenses.html.
    Under that policy the shared control frame hides Access's camera rows
    (no 'wasm-unsafe-eval') and its eye-tracker row (no ws://127.0.0.1), so
    access.js's one fetch, a same-origin HEAD for the camera model, and its
@@ -89,7 +89,7 @@ CSP = (
 )
 CSP_META = f'<meta http-equiv="Content-Security-Policy" content="{CSP}">'
 WEB_FOOTER = '<footer class="sheet-foot"><a href="https://lukesteuber.com/minimal/">All games</a> · <a href="https://lukesteuber.com">lukesteuber.com</a></footer>'
-APP_FOOTER = '<footer class="sheet-foot">Tangles by Luke Steuber · <a href="./licenses.html">Licenses</a></footer>'
+APP_FOOTER = '<footer class="sheet-foot">Tangles · <a href="./licenses.html">Licenses</a></footer>'
 SHELL_SCRIPT = '<script src="./mandaza-shell.js"></script>\n'
 OFF_DEVICE = re.compile(r'\b(src|href|action)\s*=\s*["\']?\s*(https?:|wss?:)?//', re.I)
 

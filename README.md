@@ -1,12 +1,5 @@
 # Mandaza
 
-[![Web](https://img.shields.io/badge/web-mandaza.app-4ad7d1?style=flat-square)](https://mandaza.app/)
-[![App Store](https://img.shields.io/badge/App_Store-iPhone_and_iPad-blue?style=flat-square)](https://apps.apple.com/us/app/mandaza/id6768237815)
-[![Apple TV](https://img.shields.io/badge/App_Store-Apple_TV-blue?style=flat-square)](https://apps.apple.com/us/app/mandazatv/id6768536771)
-[![Android download](https://img.shields.io/badge/Android-direct_download-34A853?style=flat-square)](https://dr.eamer.dev/downloads/apps/mandaza/)
-[![F-Droid repository](https://img.shields.io/badge/F--Droid-LocalType_releases_repo-1976D2?style=flat-square)](https://dr.eamer.dev/downloads/fdroid/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green?style=flat-square)](LICENSE)
-
 A native iOS, Android, watchOS, Wear OS, and tvOS app that draws animated hexagonal-loop
 mandalas in real time. On iPhone and iPad it ships Home Screen / StandBy
 widgets and exports wallpaper-resolution images. On Apple Watch it runs as
@@ -34,9 +27,10 @@ build checks the Mandaza release catalog once per day for updates.
 ## Where to get it
 
 - Website: [mandaza.app](https://mandaza.app/)
-- iPhone, iPad and Apple Watch: Mandaza on the App Store
+- iPhone, iPad and Apple Watch: [Mandaza on the App Store](https://apps.apple.com/us/app/mandaza/id6768237815)
 - Apple TV: [MandazaTV on the App Store](https://apps.apple.com/us/app/mandazatv/id6768536771)
 - Android (direct download): [dr.eamer.dev/downloads/apps/mandaza](https://dr.eamer.dev/downloads/apps/mandaza/)
+- F-Droid release repository: [dr.eamer.dev/downloads/fdroid](https://dr.eamer.dev/downloads/fdroid/)
 - Fire TV: MandazaTV on the Amazon Appstore
 
 ## Features
@@ -85,7 +79,7 @@ build checks the Mandaza release catalog once per day for updates.
 - **Tangles, a bonus puzzle** (iPhone, iPad and Android phones and tablets).
   The Bonus row at the top of Tune opens Tangles full screen: turn hexagonal
   tiles until every line closes, and each solved board grows into a whole
-  Mandaza. It is Luke Steuber's web game from
+  Mandaza. It is the web game from
   [game-riffs](https://github.com/lukeslp/game-riffs) (`loop/`, MIT), bundled
   and played offline in a web view that reads only its own files. See
   [Tangles](#tangles) below.
@@ -128,7 +122,8 @@ cd MandazaCore && swift test
 runs **unit tests** on the iPhone 17 simulator (override with `SKIP_TESTS=1` to
 skip), then produces `build/Mandaza.xcarchive`. `scripts/archive-tvos.sh` runs a
 tvOS Simulator **Debug build** smoke first (same skip flag), then archives
-the standalone `MandazaTV` scheme.
+the standalone `MandazaTV` scheme. See [Apple signing and uploads](#apple-signing-and-uploads)
+for signing setup.
 
 ### Apple TV (tvOS)
 
@@ -157,7 +152,36 @@ scripts/upload-testflight.sh --tvos
 `export-ipa*.sh` reads `scripts/ExportOptions.plist`, which carries the owner's
 team ID; change it to your own to export under your account.
 `upload-testflight.sh` needs your own App Store Connect API key or app-specific
-password; see the comments at the top of the script.
+password; see [Apple signing and uploads](#apple-signing-and-uploads).
+
+### Apple signing and uploads
+
+For device builds or distribution, use your own Apple Developer membership.
+In `project.yml`, set `DEVELOPMENT_TEAM` and each target's bundle ID to your
+registered identifiers. Update the App Group in the entitlements files and
+`MandazaCore/MandazaSettings.swift` to a group registered to your team, and
+enable that capability for the app, widgets, Watch app, and tvOS App IDs that
+use it. Regenerate with `xcodegen`, then open `Mandaza.xcodeproj` in Xcode,
+add your developer account, and select your team under Signing & Capabilities.
+Use automatic signing to obtain matching profiles; register physical devices
+for development builds. Distribution needs an Apple Distribution certificate
+and matching App Store provisioning profiles. Set `teamID` in
+`scripts/ExportOptions.plist` to the same team before exporting.
+
+Create your own App Store Connect records for the iOS and standalone tvOS
+bundle IDs. Run `scripts/archive.sh` followed by `scripts/export-ipa.sh` for
+iOS, or the `-tvos` scripts shown above for Apple TV. Each export must contain
+exactly one IPA before uploading.
+
+For API-key uploads, set `APP_STORE_CONNECT_API_KEY_KEY_ID` and
+`APP_STORE_CONNECT_API_KEY_ISSUER_ID`, and set `API_PRIVATE_KEYS_DIR` to a
+private directory containing `AuthKey_<key-id>.p8`. An optional
+`APP_STORE_CONNECT_ENV_FILE` can point to your own shell file that exports
+these variables. Alternatively, export `ASC_APPLE_ID` and
+`APP_SPECIFIC_PASSWORD` with your Apple ID and an app-specific password.
+Keep keys, passwords, and environment files outside this checkout. Then run
+`scripts/upload-testflight.sh` (or add `--tvos`). This sends the IPA to
+App Store Connect; processing and review happen there.
 
 ### Android
 
@@ -329,13 +353,16 @@ MIT. See [LICENSE](LICENSE).
 
 ## Status
 
-Version **1.2** is live. Version **1.3** is prepared with music responsivity,
-clock forms, tilt parallax, Watch companion, and Home/StandBy widgets. The
-standalone tvOS release remains separate; Fire TV and Samsung TV are active
-device-tested release tracks. Fire's lifecycle/long-run gate is complete;
-Samsung's remote/lifecycle/long-run and store-signing gates remain open.
-Amazon MandazaTV `app.mandaza.tv` 1.3.1 (20301) is Live; its final
-store-delivered install and Apps-row banner check remain open.
+`project.yml` prepares the iOS app, widgets, and Watch companion as **1.5.0**
+with build-number floor **61**; the standalone tvOS target remains **1.3**.
+These are source versions, not confirmation of current App Store availability.
+The Android flavor versions and codes are listed in [android/README.md](android/README.md).
+Fire TV and Samsung TV have separate release tracks. Amazon MandazaTV
+`app.mandaza.tv` is recorded as Live at 1.3.1 (20301) in
+[android/AMAZON-RELEASE.md](android/AMAZON-RELEASE.md), with its final
+store-delivered install and Apps-row banner check still open. Samsung's
+remote/lifecycle/long-run and store-signing gates remain open. Wear OS is
+experimental, and official F-Droid acceptance is pending.
 **Permanent distribution boundary:** the `TV_OS` 1.0 draft under the unified
 Mandaza record (`com.lukesteuber.mandaza`) is a redundant abandoned record. Do
 not attach, complete, submit, or otherwise revive it. The already-live
