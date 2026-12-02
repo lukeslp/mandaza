@@ -158,7 +158,10 @@ password; see [Apple signing and uploads](#apple-signing-and-uploads).
 
 For device builds or distribution, use your own Apple Developer membership.
 In `project.yml`, set `DEVELOPMENT_TEAM` and each target's bundle ID to your
-registered identifiers. Update the App Group in the entitlements files and
+registered identifiers. Set
+`targets.MandazaWatch.info.properties.WKCompanionAppBundleIdentifier` to your
+new iOS bundle ID so the Watch app points to the renamed iOS app. Update the
+App Group in the entitlements files and
 `MandazaCore/MandazaSettings.swift` to a group registered to your team, and
 enable that capability for the app, widgets, Watch app, and tvOS App IDs that
 use it. Regenerate with `xcodegen`, then open `Mandaza.xcodeproj` in Xcode,
