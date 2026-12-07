@@ -47,7 +47,13 @@ is IBM Plex Sans and IBM Plex Mono, copyright 2017 IBM Corp., under the SIL
 Open Font License 1.1: `LICENSES/IBM-Plex-OFL-1.1.txt`, also shipped beside
 the fonts as `fonts/OFL.txt`. Tangles' own Settings and Help sheets link a
 licenses page with both texts. The puzzle's finish ports the Mandaza drawing
-to JavaScript and carries no third-party code.
+to JavaScript, so it carries the same credits as the native engine above: the
+cubic-loop drawing adapts Dillon (Dillo)'s MIT pens
+(`LICENSES/Dillon-Controlled-Loops-MIT.txt`, `LICENSES/Dillon-Loops-MIT.txt`),
+and its Mash generator is Dillon's seed/repeated-`A` wrapper over the Gibson
+Research Corporation / Steve Gibson variant (public domain;
+`LICENSES/GRC-Public-Domain.txt`) of Johannes Baagøe's Mash (MIT;
+`LICENSES/Johannes-Baagoe-MIT.txt`).
 
 ## Android runtime dependencies
 

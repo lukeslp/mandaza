@@ -1,6 +1,13 @@
 import Foundation
 import CoreGraphics
 
+// The hexagonal-loop construction is adapted from Dillon (Dillo)'s CodePen pens
+// "Controlled loops on hexagons" and "Loops on hexagons" (MIT). The Mash
+// generator below follows Dillon's seed wrapper over the GRC / Steve Gibson
+// variant (public domain) of Johannes Baagøe's Mash, Copyright (C) 2010 (MIT).
+// Their notices are in LICENSES/: Dillon-Controlled-Loops-MIT.txt,
+// Dillon-Loops-MIT.txt, GRC-Public-Domain.txt and Johannes-Baagoe-MIT.txt.
+
 // MARK: - Configuration
 
 public struct EngineConfig: Equatable, Codable, Hashable, Sendable {
