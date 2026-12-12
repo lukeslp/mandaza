@@ -16,6 +16,7 @@ import kotlinx.serialization.json.Json
 import java.util.UUID
 
 internal const val DEFAULT_MUSIC_RESPONSIVE = false
+private val stateWriteLock = Any()
 
 @Serializable
 private data class PersistedMandaza(
@@ -40,9 +41,10 @@ private data class PersistedMandaza(
 class MandazaAppState(context: Context) {
     private val preferences = context.getSharedPreferences("mandaza", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
-    private val initial = preferences.getString("state", null)?.let {
+    private fun readState() = preferences.getString("state", null)?.let {
         runCatching { json.decodeFromString<PersistedMandaza>(it) }.getOrNull()
-    } ?: PersistedMandaza()
+    }
+    private val initial = readState() ?: PersistedMandaza()
 
     var seed by mutableStateOf(initial.seed); private set
     var paletteId by mutableStateOf(initial.paletteId)
@@ -64,20 +66,22 @@ class MandazaAppState(context: Context) {
     val currentSnapshot: MandazaSnapshot
         get() = MandazaSnapshot(seed, paletteId, config, System.currentTimeMillis())
 
-    fun newPattern() {
+    fun newPattern(): Unit = update {
         history = (listOf(currentSnapshot) + history.filterNot { it.seed == seed }).take(8)
         seed = UUID.randomUUID().toString()
         if (randomPalette) paletteId = MandazaPalettes.all.random().id
-        persist()
     }
 
     fun toggleFavorite(): Boolean {
-        val existing = favorites.indexOfFirst { it.seed == seed }
-        val nowFavorite = existing < 0
-        favorites = if (nowFavorite) listOf(currentSnapshot) + favorites
-        else favorites.toMutableList().also { it.removeAt(existing) }
-        persist()
-        return nowFavorite
+        // Capture the action shown in this activity before update refreshes favorites.
+        val shouldSave = !isFavorite()
+        return update {
+            if (shouldSave != isFavorite()) {
+                favorites = if (shouldSave) listOf(currentSnapshot) + favorites
+                else favorites.filterNot { it.seed == seed }
+            }
+            shouldSave
+        }
     }
 
     fun isFavorite() = favorites.any { it.seed == seed }
@@ -100,12 +104,25 @@ class MandazaAppState(context: Context) {
         persist()
     }
 
-    fun persist() {
+    internal fun refreshCollections() {
+        val latest = readState() ?: return
+        history = latest.history
+        favorites = latest.favorites
+    }
+
+    fun persist() = update { Unit }
+
+    // A deep link can open another activity. Apply each edit to the latest
+    // collections while keeping the current canvas local to this activity.
+    private fun <T> update(change: () -> T): T = synchronized(stateWriteLock) {
+        refreshCollections()
+        val result = change()
         val state = PersistedMandaza(
             seed, paletteId, config, history, favorites, zenMode, showClock,
             showSeconds, showDate, clockForm, musicResponsive, reactivity,
             parallaxEnabled, parallaxAmount, paperTheme, randomPalette,
         )
         preferences.edit { putString("state", json.encodeToString(state)) }
+        result
     }
 }

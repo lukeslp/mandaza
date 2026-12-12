@@ -20,13 +20,33 @@ public struct MandazaImageView: View {
         self.scale = scale
     }
 
-    public var body: some View {
+    // Consecutive minute entries share artwork. Keep only the latest widget render.
+    private static let isWidget: Bool = {
+        let extensionInfo = Bundle.main.object(forInfoDictionaryKey: "NSExtension") as? [String: Any]
+        return extensionInfo?["NSExtensionPointIdentifier"] as? String == "com.apple.widgetkit-extension"
+    }()
+    @MainActor private static var lastWidgetRender: (snapshot: MandazaSnapshot, pixels: CGSize, image: UIImage)?
+
+    @MainActor
+    private func renderedImage() -> UIImage? {
         let pixels = CGSize(width: max(1, size.width * scale),
                             height: max(1, size.height * scale))
-        if let image = MandazaEngine.renderImage(seed: snapshot.seed,
-                                                 paletteId: snapshot.paletteId,
-                                                 config: snapshot.config,
-                                                 size: pixels) {
+        if let last = Self.lastWidgetRender, last.pixels == pixels,
+           last.snapshot.seed == snapshot.seed,
+           last.snapshot.paletteId == snapshot.paletteId,
+           last.snapshot.config == snapshot.config {
+            return last.image
+        }
+        let image = MandazaEngine.renderImage(seed: snapshot.seed, paletteId: snapshot.paletteId,
+                                              config: snapshot.config, size: pixels)
+        if Self.isWidget, let image {
+            Self.lastWidgetRender = (snapshot, pixels, image)
+        }
+        return image
+    }
+
+    public var body: some View {
+        if let image = renderedImage() {
             Image(uiImage: image)
                 .resizable()
                 .aspectRatio(contentMode: .fill)

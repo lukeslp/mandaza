@@ -96,7 +96,7 @@ final class Dot {
     let index: Int
     var x: Double = 0
     var y: Double = 0
-    var other: Dot?
+    weak var other: Dot?
     weak var loop: Loop?
     var closed: Bool = false
 
@@ -113,7 +113,6 @@ final class Cell {
     let kx: Int
     let ky: Int
     let odd: Int
-    var neighbors: [Cell?] = Array(repeating: nil, count: 6)
     var ndots: [Int] = Array(repeating: 0, count: 6)
     var dots: [[Dot]] = Array(repeating: [], count: 6)
     var flatDots: [Dot] = []
@@ -406,9 +405,6 @@ public final class MandazaEngine {
         grid = (0..<nby).map { ky in
             (0..<nbx).map { kx in Cell(kx: kx, ky: ky) }
         }
-        for line in grid {
-            for cell in line { setNeighbors(cell) }
-        }
 
         // Geometry pattern: weighted urn of dot counts
         geometryChoice = config.randomPattern
@@ -424,7 +420,7 @@ public final class MandazaEngine {
             for cell in line {
                 for dir in 0..<6 {
                     if cell.ndots[dir] != 0 { continue }
-                    guard let other = cell.neighbors[dir] else { continue }
+                    guard let other = neighbor(of: cell, direction: dir) else { continue }
                     let otherDir = (dir + 3) % 6
                     let pick = tbNbPoints[rndStruct.intAlea(tbNbPoints.count)]
                     cell.ndots[dir] = pick
@@ -448,7 +444,7 @@ public final class MandazaEngine {
                 for dir in 0..<6 {
                     let n = cell.ndots[dir]
                     if n == 0 { continue }
-                    guard let other = cell.neighbors[dir] else { continue }
+                    guard let other = neighbor(of: cell, direction: dir) else { continue }
                     let otherDir = (dir + 3) % 6
                     if !cell.dots[dir].isEmpty { continue }
                     var here: [Dot] = []
@@ -461,15 +457,8 @@ public final class MandazaEngine {
                         here.append(a)
                         there.insert(b, at: 0) // build there in mirrored order: index n-1-kdot at position n-1-kdot
                     }
-                    // The JS stores them at index n-1-kdot in `other.dots[otherDir]`.
-                    // We rebuild explicitly to match indexing exactly:
-                    var thereOrdered = Array<Dot?>(repeating: nil, count: n)
-                    for (k, dot) in here.enumerated() {
-                        let mirror = dot.other!
-                        thereOrdered[n - 1 - k] = mirror
-                    }
                     cell.dots[dir] = here
-                    other.dots[otherDir] = thereOrdered.compactMap { $0 }
+                    other.dots[otherDir] = there
                 }
             }
         }
@@ -488,17 +477,11 @@ public final class MandazaEngine {
         return true
     }
 
-    private func setNeighbors(_ cell: Cell) {
-        let oddRow = cell.odd
-        for dir in 0..<6 {
-            let kx = cell.kx + HexConst.dxAny[dir]
-            let ky = cell.ky + HexConst.dxOdd[oddRow][dir]
-            if ky >= 0 && ky < grid.count && kx >= 0 && kx < grid[ky].count {
-                cell.neighbors[dir] = grid[ky][kx]
-            } else {
-                cell.neighbors[dir] = nil
-            }
-        }
+    private func neighbor(of cell: Cell, direction dir: Int) -> Cell? {
+        let kx = cell.kx + HexConst.dxAny[dir]
+        let ky = cell.ky + HexConst.dxOdd[cell.odd][dir]
+        guard grid.indices.contains(ky), grid[ky].indices.contains(kx) else { return nil }
+        return grid[ky][kx]
     }
 
     private func flattenDots(_ cell: Cell) {
@@ -768,42 +751,48 @@ extension MandazaEngine {
                                    config: EngineConfig,
                                    size: CGSize,
                                    theme: CanvasTheme = .void) -> UIImage? {
-        guard size.width > 1, size.height > 1 else { return nil }
+        MandazaEngine(config: config, paletteId: paletteId)
+            .renderImage(seed: seed, canvas: size, pixels: size, theme: theme)
+    }
+
+    /// Grid margins are in canvas units. Only the drawing scales to the output pixels.
+    func renderImage(seed: String, canvas: CGSize, pixels: CGSize, theme: CanvasTheme) -> UIImage? {
+        guard pixels.width > 1, pixels.height > 1, canvas.width > 1, canvas.height > 1 else { return nil }
         let format = UIGraphicsImageRendererFormat()
         format.opaque = true
         format.scale = 1   // caller passes the target pixel size already
-        let renderer = UIGraphicsImageRenderer(size: size, format: format)
-        return renderer.image { rendererContext in
+        let renderer = UIGraphicsImageRenderer(size: pixels, format: format)
+        return renderer.image { [self] rendererContext in
             let ctx = rendererContext.cgContext
             let isPaper = theme == .paper
             let ground = isPaper
                 ? UIColor(red: 239 / 255, green: 232 / 255, blue: 220 / 255, alpha: 1)
                 : UIColor.black
             ctx.setFillColor(ground.cgColor)
-            ctx.fill(CGRect(origin: .zero, size: size))
+            ctx.fill(CGRect(origin: .zero, size: pixels))
 
-            let engine = MandazaEngine(config: config, paletteId: paletteId)
-            guard engine.regenerate(width: Double(size.width),
-                                    height: Double(size.height),
-                                    seed: seed) else { return }
-            engine.completeAllPaths()
+            guard regenerate(width: canvas.width, height: canvas.height, seed: seed) else { return }
+            completeAllPaths()
+            let scale = pixels.width / canvas.width
+            ctx.scaleBy(x: scale, y: pixels.height / canvas.height)
 
-            let glowRadius = engine.radius / 5
+            // Core Graphics shadow blur is independent of the context transform.
+            let glowRadius = radius / 5 * scale
             let glowScale = min(max(config.glowStrength ?? 1.0, 0.18), 1.0)
-            let strokeWidth = (engine.radius / 30) * config.lineWidth
+            let strokeWidth = (radius / 30) * config.lineWidth
 
             ctx.setLineCap(.round)
             ctx.setLineJoin(.round)
             ctx.setLineWidth(strokeWidth)
 
-            for loop in engine.loops {
-                let path = engine.currentPath(for: loop)
-                let color = engine.color(for: loop, timeMs: 0)
+            for loop in loops {
+                let path = currentPath(for: loop)
+                let color = color(for: loop, timeMs: 0)
                 ctx.setStrokeColor(UIColor(cgColor: color)
                     .withAlphaComponent(isPaper ? 0.86 : 1.0).cgColor)
                 if isPaper {
                     ctx.setShadow(offset: CGSize(width: 0, height: 1),
-                                  blur: max(1, strokeWidth * 0.8),
+                                  blur: max(1, strokeWidth * scale * 0.8),
                                   color: UIColor.black.withAlphaComponent(0.18).cgColor)
                 } else if config.glow {
                     let a = CGFloat(0.55 + 0.30 * glowScale)
