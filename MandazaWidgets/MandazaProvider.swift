@@ -7,6 +7,16 @@ struct MandazaEntry: TimelineEntry {
     let intent: MandazaWidgetIntent
 }
 
+private extension MandazaWidgetIntent {
+    func showsTime(in family: WidgetFamily) -> Bool {
+        family == .accessoryRectangular || (showTime && (family == .systemLarge || family == .systemExtraLarge))
+    }
+
+    func bucket(at date: Date) -> Int {
+        autoRotate ? Int(date.timeIntervalSince1970) / (interval.minutes * 60) : 0
+    }
+}
+
 struct MandazaProvider: AppIntentTimelineProvider {
 
     func placeholder(in context: Context) -> MandazaEntry {
@@ -26,7 +36,8 @@ struct MandazaProvider: AppIntentTimelineProvider {
     func timeline(for configuration: MandazaWidgetIntent,
                   in context: Context) async -> Timeline<MandazaEntry> {
         let now = Date.now
-        if !configuration.autoRotate {
+        let clock = configuration.showsTime(in: context.family)
+        if !clock && !configuration.autoRotate {
             let snapshot = await Self.snapshotUsingSharedSettings(at: now, intent: configuration)
             let entries = (0..<120).map { minute in
                 MandazaEntry(date: now.addingTimeInterval(TimeInterval(minute * 60)),
@@ -35,13 +46,19 @@ struct MandazaProvider: AppIntentTimelineProvider {
             }
             return Timeline(entries: entries, policy: .atEnd)
         }
-        let minutes = configuration.interval.minutes
-        let count = 24
+        let start = clock ? Date(timeIntervalSince1970: floor(now.timeIntervalSince1970 / 60) * 60) : now
+        let minutes = clock ? 1 : configuration.interval.minutes
+        let count = clock ? 120 : 24
         var entries: [MandazaEntry] = []
         entries.reserveCapacity(count)
         for i in 0..<count {
-            let date = now.addingTimeInterval(TimeInterval(i * minutes * 60))
-            let snap = await Self.snapshotUsingSharedSettings(at: date, intent: configuration)
+            let date = start.addingTimeInterval(TimeInterval(i * minutes * 60))
+            let snap: MandazaSnapshot
+            if let last = entries.last, configuration.bucket(at: last.date) == configuration.bucket(at: date) {
+                snap = last.snapshot
+            } else {
+                snap = await Self.snapshotUsingSharedSettings(at: date, intent: configuration)
+            }
             entries.append(MandazaEntry(date: date, snapshot: snap, intent: configuration))
         }
         return Timeline(entries: entries, policy: .after(entries.last?.date ?? now))
@@ -51,9 +68,7 @@ struct MandazaProvider: AppIntentTimelineProvider {
     private static func placeholderSnapshot(at date: Date,
                                             intent: MandazaWidgetIntent) -> MandazaSnapshot {
         let bucketMinutes = intent.interval.minutes
-        let bucket = intent.autoRotate
-            ? Int(date.timeIntervalSince1970) / max(60, bucketMinutes * 60)
-            : 0
+        let bucket = intent.bucket(at: date)
         let palette = intent.palette == .followsApp ? "aurora" : intent.palette.rawValue
         let seed = "widget-\(bucket)-\(bucketMinutes)-\(palette)"
         return MandazaSnapshot(seed: seed,
@@ -67,9 +82,7 @@ struct MandazaProvider: AppIntentTimelineProvider {
     private static func snapshotUsingSharedSettings(at date: Date,
                                                     intent: MandazaWidgetIntent) async -> MandazaSnapshot {
         let bucketMinutes = intent.interval.minutes
-        let bucket = intent.autoRotate
-            ? Int(date.timeIntervalSince1970) / max(60, bucketMinutes * 60)
-            : 0
+        let bucket = intent.bucket(at: date)
         return await MainActor.run {
             let palette = intent.palette.resolved()
             let seed = "widget-\(bucket)-\(bucketMinutes)-\(palette)"

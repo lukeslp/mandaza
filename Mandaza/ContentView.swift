@@ -34,6 +34,7 @@ struct ContentView: View {
     @State private var exportAlert: ExportAlert? = nil
     /// Size of the last render, so "Try Smaller" keeps its shape.
     @State private var lastExportSize: CGSize = .zero
+    @State private var lastExportCanvas: CGSize?
     @State private var toastMessage: String? = nil
     @State private var toastClearTask: Task<Void, Never>? = nil
     @State private var autoRegenTask: Task<Void, Never>? = nil
@@ -59,6 +60,7 @@ struct ContentView: View {
     /// active only while Zen Mode is on and `settings.musicResponsivity` is
     /// set. The reactor is foreground-only; scenePhase handling stops/resumes.
     @State private var reactor = AudioReactor()
+    @State private var musicStartTask: Task<Void, Never>?
 
     /// Device-tilt parallax source. Runs whenever enabled; Zen additionally
     /// mixes in faint ambient sway so depth remains visible at rest.
@@ -273,6 +275,7 @@ struct ContentView: View {
             for: UIAccessibility.switchControlStatusDidChangeNotification
         )) { _ in handleAssistiveTechnologyChange() }
         .onChange(of: settings.zenMode) { _, on in
+            applyMusicResponsivity()
             applyTilt()
             if !on || !settings.zenAutoRegen {
                 autoRegenTask?.cancel()
@@ -317,14 +320,9 @@ struct ContentView: View {
                 // are reproducible without a live microphone.
                 settings.zenMode = true
                 reactor.source.startDemo()
-            } else if settings.zenMode, settings.musicResponsivity, AudioReactor.micAvailable {
-                Task { await reactor.start() }
-            }
-            #else
-            if settings.zenMode, settings.musicResponsivity, AudioReactor.micAvailable {
-                Task { await reactor.start() }
             }
             #endif
+            applyMusicResponsivity()
         }
         .onDisappear {
             controlsFadeTask?.cancel()
@@ -600,14 +598,9 @@ struct ContentView: View {
 
     // MARK: - Zen toggle
 
-    /// The center dock button owns Zen. Entering Zen starts the audio reactor
-    /// only when the user opted into Music responsivity AND the platform has a
-    /// microphone; leaving Zen always stops it.
     private func toggleZen() {
         noteInteraction()
         withAnimation { settings.zenMode.toggle() }
-        applyMusicResponsivity()
-        applyTilt()
         selectionFeedback()
     }
 
@@ -627,15 +620,26 @@ struct ContentView: View {
     }
 
     /// Reconciles the reactor with the current Zen + Music-responsivity state.
-    /// Called on Zen toggle and when the Settings toggle changes.
     private func applyMusicResponsivity() {
-        if settings.zenMode, settings.musicResponsivity, AudioReactor.micAvailable {
+        guard !MandazaScreenshot.isMusicDemoActive else { return }
+        if scenePhase == .active, !showTangles, settings.zenMode,
+           settings.musicResponsivity, AudioReactor.micAvailable {
             if reactor.state == .idle || reactor.state == .interrupted {
-                Task { await reactor.start() }
+                musicStartTask?.cancel()
+                musicStartTask = Task { @MainActor in
+                    guard !Task.isCancelled else { return }
+                    await reactor.start()
+                }
             }
-        } else {
-            reactor.stop()
+        } else if musicStartTask != nil || reactor.state != .idle {
+            stopMusicResponsivity()
         }
+    }
+
+    private func stopMusicResponsivity() {
+        musicStartTask?.cancel()
+        musicStartTask = nil
+        reactor.stop()
     }
 
     private var favoriteIcon: String {
@@ -797,17 +801,14 @@ struct ContentView: View {
             if lastIdle, settings.zenMode, settings.zenAutoRegen, !reduceMotion {
                 handleIdleChange(true)
             }
-            if settings.zenMode, settings.musicResponsivity, AudioReactor.micAvailable,
-               reactor.state == .idle || reactor.state == .interrupted {
-                Task { await reactor.start() }
-            }
+            applyMusicResponsivity()
             if watchAvailable {
                 WatchSyncController.shared.pushSettings(settings)
             }
             applyTilt()
         case .background, .inactive:
             autoRegenTask?.cancel()
-            reactor.stop()
+            stopMusicResponsivity()
             tilt.stop()
         @unknown default:
             break
@@ -854,28 +855,26 @@ struct ContentView: View {
         guard canvasSize != .zero else { return }
         let pixelSize = CGSize(width: canvasSize.width * displayScale,
                                height: canvasSize.height * displayScale)
-        exportAt(size: pixelSize)
+        exportAt(size: pixelSize, canvas: canvasSize)
     }
 
     private func exportFallback() {
-        exportAt(size: MandazaExportSizes.smaller(than: lastExportSize))
+        exportAt(size: MandazaExportSizes.smaller(than: lastExportSize), canvas: lastExportCanvas)
     }
 
-    private func exportAt(size: CGSize) {
+    private func exportAt(size: CGSize, canvas: CGSize? = nil) {
         guard !exportInProgress else { return }
         exportInProgress = true
         lastExportSize = size
+        lastExportCanvas = canvas
         let s = seed
         let pid = settings.paletteId
         let cfg = effectiveConfig
         let theme = settings.canvasTheme
 
         Task.detached(priority: .userInitiated) {
-            let image = MandazaEngine.renderImage(seed: s,
-                                                  paletteId: pid,
-                                                  config: cfg,
-                                                  size: size,
-                                                  theme: theme)
+            let engine = MandazaEngine(config: cfg, paletteId: pid)
+            let image = engine.renderImage(seed: s, canvas: canvas ?? size, pixels: size, theme: theme)
             await MainActor.run { handleRenderedImage(image) }
         }
     }

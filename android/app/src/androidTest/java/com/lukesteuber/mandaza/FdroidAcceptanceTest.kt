@@ -1,9 +1,11 @@
 package com.lukesteuber.mandaza
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
+import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.activity.compose.setContent
@@ -33,6 +35,8 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
@@ -121,6 +125,45 @@ class FdroidAcceptanceTest {
         compose.onNodeWithText(firstSeed.take(13)).performClick()
         settle()
         assertEquals(firstSeed, MandazaAppState(context).seed)
+    }
+
+    @Test fun sameSeedFavoriteActionsFromStaleActivitiesAreIdempotent() {
+        val first = MandazaAppState(context)
+        first.persist()
+        val second = MandazaAppState(context)
+        assertEquals(first.seed, second.seed)
+
+        assertTrue(first.toggleFavorite())
+        assertTrue(second.toggleFavorite())
+        assertEquals(listOf(first.seed), MandazaAppState(context).favorites.map { it.seed })
+
+        assertFalse(first.toggleFavorite())
+        assertFalse(second.toggleFavorite())
+        assertFalse(MandazaAppState(context).isFavorite())
+    }
+
+    @Test fun deepLinkFavoriteSurvivesGenerationInOriginalActivity() {
+        compose.onNodeWithContentDescription("Mandaza canvas").performClick()
+        settle()
+        val original = MandazaAppState(context).seed
+        val linked = "widget-two-activities"
+        val scenario = compose.activityRule.scenario
+        scenario.onActivity { activity ->
+            activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("mandaza://seed/$linked"),
+                activity, MainActivity::class.java))
+        }
+        compose.waitUntil(10_000) { scenario.state == Lifecycle.State.CREATED }
+        settle()
+        assertEquals(linked, MandazaAppState(context).seed)
+        click("Favorite")
+        Espresso.pressBack()
+        compose.waitUntil(10_000) { scenario.state == Lifecycle.State.RESUMED }
+        settle()
+        compose.onNodeWithContentDescription("Mandaza canvas").performClick()
+        settle()
+        val saved = MandazaAppState(context)
+        assertEquals(original, saved.history.first().seed)
+        assertTrue(saved.favorites.any { it.seed == linked })
     }
 
     @Test fun zenHasReachableExitAndMicrophoneStartsOff() {
